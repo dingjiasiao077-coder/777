@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圖形小勇者｜闖關遊戲</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#1d2b53;color:#fff;min-height:100vh}
+header{background:#16204a;padding:18px 20px;text-align:center;border-bottom:4px solid #ffd23f}
+h1{margin:0;font-size:clamp(24px,4vw,34px)}
+header p{margin:7px 0 0;color:#e8eaf6}
+#menu{width:min(900px,94vw);margin:30px auto;padding:28px;background:#fffaf0;color:#493b31;border:4px solid #ffd23f;border-radius:22px;text-align:center}
+#menu h2{margin:0 0 8px;font-size:26px}
+#menu p{line-height:1.7}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+.level{background:#fff;border:2px solid #e6c98e;border-radius:16px;padding:18px 12px}
+.level .emoji{font-size:42px}
+.level h3{margin:8px 0}
+.level p{font-size:14px;margin:0}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;background:#ffd23f;color:#332819;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+#game{display:none}
+.controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px;background:#243563}
+#where{font-weight:800;min-width:150px;text-align:center}
+iframe{display:block;width:100%;height:calc(100vh - 130px);min-height:680px;border:0;background:#1d2b53}
+.note{font-size:13px;color:#75604b}
+@media(max-width:650px){.levels{grid-template-columns:1fr}.level{padding:12px}.controls{gap:6px}.controls button{padding:10px 14px}iframe{height:calc(100vh - 160px);min-height:650px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✏️ 圖形小勇者</h1>
+  <p>從描繪圖形、認識特徵，到運用圖形完成修復任務！</p>
+</header>
+
+<main id="menu">
+  <h2>歡迎來到幾何冒險世界！</h2>
+  <p>準備好用你的觀察力和創造力完成三個挑戰了嗎？</p>
+  <div class="levels">
+    <section class="level"><div class="emoji">✏️</div><h3>第一關：魔法描圖師</h3><p>運用手指或滑鼠描繪不同圖形。</p></section>
+    <section class="level"><div class="emoji">🧩</div><h3>第二關：圖形建造師</h3><p>閱讀線索、辨認圖形，再完成特徵問答。</p></section>
+    <section class="level"><div class="emoji">🏡</div><h3>第三關：修復任務</h3><p>運用圖形修復小屋、搭建橋梁與排列道路。</p></section>
+  </div>
+  <button id="start">開始冒險！</button>
+  <p class="note">每一關完成後，使用上方「下一關」繼續冒險。</p>
+</main>
+
+<section id="game">
+  <nav class="controls">
+    <button id="back">回到關卡選單</button>
+    <button id="prev" disabled>上一關</button>
+    <div id="where">第一關／共三關</div>
+    <button id="next">下一關</button>
+  </nav>
+  <iframe id="levelFrame" title="圖形小勇者遊戲關卡" allow="camera; microphone; autoplay"></iframe>
+</section>
+
+<script>
+const pages = ["level1.html","level2.html","level3.html"];
+const labels = ["第一關｜魔法描圖師","第二關｜圖形建造師","第三關｜修復任務"];
+let current = 0;
+const menu = document.getElementById("menu");
+const game = document.getElementById("game");
+const frame = document.getElementById("levelFrame");
+const where = document.getElementById("where");
+const prev = document.getElementById("prev");
+const next = document.getElementById("next");
+
+function showLevel(index){
+  current = index;
+  frame.src = pages[current];
+  where.textContent = labels[current] + "（" + (current+1) + "／3）";
+  prev.disabled = current === 0;
+  next.textContent = current === 2 ? "回到通關畫面" : "下一關";
+}
+function start(){
+  menu.style.display = "none";
+  game.style.display = "block";
+  showLevel(0);
+}
+document.getElementById("start").addEventListener("click",start);
+prev.addEventListener("click",()=>{if(current>0)showLevel(current-1)});
+next.addEventListener("click",()=>{
+  if(current<2)showLevel(current+1);
+  else{
+    frame.src = "about:blank";
+    game.style.display = "none";
+    menu.style.display = "block";
+    menu.innerHTML = '<div style="font-size:64px">🏆⭐🎉</div><h2>恭喜你，圖形小勇者！</h2><p>你完成了三個關卡，成功成為幾何冒險高手！</p><button id="again">再玩一次</button>';
+    document.getElementById("again").addEventListener("click",()=>{
+      menu.innerHTML = originalMenu;
+      document.getElementById("start").addEventListener("click",start);
+    });
+  }
+});
+document.getElementById("back").addEventListener("click",()=>{
+  frame.src = "about:blank";
+  game.style.display = "none";
+  menu.style.display = "block";
+});
+const originalMenu = menu.innerHTML;
+</script>
+</body>
+</html>

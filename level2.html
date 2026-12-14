@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圖形小勇者：圖形特徵大挑戰</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#1d2b53;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{width:100%;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;background:#16204a}
+h1{font-size:1.3rem;margin:0}#stars{font-size:1.5rem;letter-spacing:4px}
+#stage{position:relative;width:min(96vw,125vh,960px);aspect-ratio:4/3;margin:12px 0;background:#000;border-radius:16px;overflow:hidden;border:4px solid #ffd23f}
+#v,#c{position:absolute;inset:0;width:100%;height:100%}
+#v{object-fit:fill;transform:scaleX(-1);opacity:.82}
+#msg{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:1.2rem;font-weight:700;text-shadow:0 2px 4px #000;padding:0 12px}
+#bar{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 8px;z-index:3}
+button{font:inherit;font-size:1rem;font-weight:700;padding:9px 18px;border:0;border-radius:30px;background:#ffd23f;color:#222;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.dw{color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,#ffd23f var(--p,0%),#000a var(--p,0%))}
+.alt{background:#fff3;color:#fff;border:1px solid #ffffff66}
+.panel{position:absolute;inset:0;background:#1d2b53ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:18px;z-index:5}
+.panel h2{font-size:1.8rem;margin:0}
+.panel p{font-size:1.08rem;line-height:1.6;max-width:38em;margin:0}
+#qr{background:#fff;padding:10px;border-radius:12px;min-width:180px;min-height:180px;display:flex;align-items:center;justify-content:center}
+#card{display:none}
+#card .big{font-size:3.6rem;line-height:1.1}
+#card h2{font-size:1.8rem;margin:0}
+#card p{font-size:1.08rem;line-height:1.6;max-width:38em;margin:0}
+.choices{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;max-width:680px}
+.choice{min-width:112px;padding:12px 18px;font-size:1.05rem}
+.feedback{min-height:1.6em;color:#ffd23f;font-weight:700}
+#cur{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:4px solid #fff;pointer-events:none;z-index:9;display:none}
+.warn{color:#ffd23f}
+#phone{padding:20px;text-align:center;display:none}
+#phone video{width:70%;max-width:320px;border-radius:12px;transform:scaleX(-1)}
+@media(max-width:600px){header{padding:8px 12px}h1{font-size:1.05rem}#msg{font-size:1rem}.choice{min-width:42%;padding:10px 12px}.panel{padding:12px;gap:9px}}
+</style>
+</head>
+<body>
+<div id="phone">
+  <h2>📱 手機鏡頭</h2>
+  <video id="pv" playsinline muted autoplay></video>
+  <p id="pst">連線中…</p>
+  <button id="flip">🔄 切換前／後鏡頭</button>
+  <p>請把手機架好，鏡頭對著正在操作的同學，這個畫面請不要關閉。</p>
+</div>
+<div id="app" style="width:100%;display:flex;flex-direction:column;align-items:center">
+<header><h1>✏️ 圖形小勇者｜第二關：特徵大挑戰</h1><div id="stars"></div></header>
+<div id="stage">
+  <video id="v" playsinline muted></video>
+  <canvas id="c"></canvas>
+  <div id="msg">準備開始圖形特徵挑戰！</div>
+  <div id="bar">
+    <button class="dw" id="bPen">✋ 提筆中</button>
+    <button class="dw" id="bFin">☝️ 食指</button>
+    <button class="dw" id="bCol">🎨 橘色</button>
+    <button class="dw" id="bMode">🔧 指向落筆</button>
+    <button class="dw" id="bClr">🧹 重畫</button>
+  </div>
+  <div class="panel" id="conn">
+    <h2>第二關：圖形特徵大挑戰</h2>
+    <p>先讀懂圖形線索，選出正確圖形，再用手指沿著虛線描繪，最後回答一個小問題！</p>
+    <div id="qr">正在產生 QR Code…</div>
+    <div>用手機掃描 QR Code，並允許使用相機</div>
+    <div id="cst" style="opacity:.85">正在產生連結…</div>
+    <div id="https" class="warn"></div>
+    <div><button class="alt" id="useCam">改用電腦鏡頭</button> <button class="alt" id="useMouse">滑鼠練習模式</button></div>
+  </div>
+  <div class="panel" id="card"></div>
+  <div id="cur"></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const V=$('v'),C=$('c'),X=C.getContext('2d');
+const ICE={iceServers:[
+ {urls:'stun:stun.l.google.com:19302'},
+ {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+ {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+ {urls:'turns:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
+]};
+const circle=Array.from({length:90},(_,i)=>[Math.cos(i/90*6.2832-1.5708),Math.sin(i/90*6.2832-1.5708)]);
+const LEVELS=[
+ {n:'三角形',e:'🔺',poly:[[0,-1],[1,.85],[-1,.85]],dots:[0,1,2],
+  clue:'我有 3 條直直的邊，也有 3 個頂點。請找出我！',
+  fact:'三角形有 3 條邊和 3 個頂點。屋頂、交通標誌和腳架上，都能找到三角形的身影。',
+  quiz:'三角形有幾個頂點？',answers:['2 個','3 個','4 個'],correct:1},
+ {n:'正方形',e:'🟦',poly:[[-.85,-.85],[.85,-.85],[.85,.85],[-.85,.85]],dots:[0,1,2,3],
+  clue:'我的 4 條邊一樣長，而且有 4 個直角。請找出我！',
+  fact:'正方形有 4 條一樣長的邊和 4 個直角。棋盤格、方形磁磚和餐巾紙都可能是正方形。',
+  quiz:'正方形的 4 條邊有什麼特徵？',answers:['都一樣長','只有兩條一樣長','每條都不一樣長'],correct:0},
+ {n:'長方形',e:'📱',poly:[[-1.2,-.65],[1.2,-.65],[1.2,.65],[-1.2,.65]],dots:[0,1,2,3],
+  clue:'我有 4 個直角，而且兩組對邊分別一樣長。請找出我！',
+  fact:'長方形有 4 個直角，兩組對邊分別一樣長。課本、手機和黑板都是常見的長方形。正方形也是一種特殊的長方形喔！',
+  quiz:'長方形的邊有什麼特徵？',answers:['四條邊都一樣長','對邊分別一樣長','沒有直線邊'],correct:1},
+ {n:'圓形',e:'🟠',poly:circle,dots:[0,12,24,36,48,60,72,84],
+  clue:'我沒有直直的邊，也沒有頂點。請找出我！',
+  fact:'圓形沒有直線邊，也沒有頂點。時鐘、硬幣和車輪都能看到圓形。',
+  quiz:'圓形有幾個頂點？',answers:['0 個','1 個','4 個'],correct:0}
+];
+const FING=[{n:'食指',i:8},{n:'中指',i:12},{n:'無名指',i:16},{n:'小指',i:20}];
+const COLS=[['橘色','#ff9f1c'],['紅色','#ff3b5c'],['藍色','#3b82f6'],['紫色','#c77dff'],['青色','#00e5ff'],['白色','#ffffff']];
+const MODES=['指向落筆','捏合落筆','按鈕切換','一直畫'];
+let W,H,S,tol,level=0,phase='clue',trail=[],samples=[],lit=[],done=false,cur=null,running=false;
+let fi=0,ci=0,mi=0,pen=false,prevPen=false,rat=null,pc=0,jump=0;
+const LP=(a,x,p)=>p==null?x:a*x+(1-a)*p;
+function mkF(mc=1.5,beta=.04,dc=1){let px=null,dx=null,t0=0,pf=null;const al=(c,dt)=>1/(1+1/(2*Math.PI*c)/dt);
+ return{reset(){px=null;dx=null;pf=null},f(x,t){if(px==null){px=x;pf=x;t0=t;return x}const dt=Math.max((t-t0)/1000,.001);t0=t;const d=(x-px)/dt;px=x;dx=LP(al(dc,dt),d,dx);pf=LP(al(mc+beta*Math.abs(dx),dt),x,pf);return pf}}}
+const FX=mkF(),FY=mkF();
+function updUI(){
+ $('bPen').textContent=pen?'✏️ 落筆中':'✋ 提筆中';
+ $('bFin').textContent='☝️ '+FING[fi].n;
+ $('bCol').innerHTML=`🎨 <span style="color:${COLS[ci][1]}">●</span> ${COLS[ci][0]}`;
+ $('bMode').textContent='🔧 '+MODES[mi];
+}
+$('bPen').onclick=()=>{if(mi===2){pen=!pen;updUI()}};
+$('bFin').onclick=()=>{fi=(fi+1)%FING.length;updUI()};
+$('bCol').onclick=()=>{ci=(ci+1)%COLS.length;updUI()};
+$('bMode').onclick=()=>{mi=(mi+1)%MODES.length;pen=mi===3;pc=0;updUI()};
+$('bClr').onclick=()=>{if(phase==='draw'){trail=[];lit=samples.map(()=>false);done=false;$('msg').textContent='再試一次！沿著虛線描繪圖形。'}};
+function sample(poly){
+ const p=poly.concat([poly[0]]),seg=[];let tot=0;
+ for(let i=0;i<p.length-1;i++){const d=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);seg.push(d);tot+=d}
+ const out=[];for(let k=0;k<110;k++){let d=k/110*tot,i=0;while(d>seg[i]){d-=seg[i];i++}const f=d/seg[i];out.push([p[i][0]+(p[i+1][0]-p[i][0])*f,p[i][1]+(p[i+1][1]-p[i][1])*f])}return out;
+}
+function layout(){
+ W=C.width=C.clientWidth;H=C.height=C.clientHeight;S=Math.min(W,H)*.32;tol=S*.16;
+ const sh=LEVELS[level],P=([x,y])=>({x:W/2+x*S,y:H*.47+y*S});
+ sh.px=sh.poly.map(P);samples=sample(sh.poly).map(P);
+ if(lit.length!==samples.length)lit=samples.map(()=>false);
+}
+function stars(){ $('stars').textContent='⭐'.repeat(level)+'☆'.repeat(LEVELS.length-level); }
+function showCard(html){const c=$('card');c.innerHTML=html;c.style.display='flex';}
+function hideCard(){ $('card').style.display='none'; }
+function startLevel(){
+ phase='clue';trail=[];lit=[];done=false;layout();stars();
+ const sh=LEVELS[level];
+ $('msg').textContent=`第二關任務 ${level+1}/4：先讀線索，再找圖形！`;
+ showCard(`<div class="big">🧩</div><h2>圖形線索</h2><p>${sh.clue}</p>
+ <div class="choices">${LEVELS.map((s,i)=>`<button class="dw choice" data-choice="${i}">${s.e} ${s.n}</button>`).join('')}</div>
+ <div class="feedback" id="feedback">選出符合線索的圖形吧！</div>`);
+ document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>chooseShape(Number(b.dataset.choice)));
+}
+function chooseShape(i){
+ if(i===level){
+  phase='draw';trail=[];lit=samples.map(()=>false);done=false;hideCard();
+  $('msg').textContent=`答對了！沿著虛線描繪「${LEVELS[level].n}」，從 ★ 起點開始。`;
+ }else{
+  const f=$('feedback');if(f)f.textContent='再想一想！仔細看線索中的邊和頂點數量。';
+ }
+}
+function add(x,y){
+ if(done||phase!=='draw')return;
+ const pr=trail.length?trail[trail.length-1]:null,c=COLS[ci][1];
+ if(pr){const n=Math.ceil(Math.hypot(x-pr.x,y-pr.y)/(tol*.45));for(let k=1;k<n;k++)trail.push({x:pr.x+(x-pr.x)*k/n,y:pr.y+(y-pr.y)*k/n,c})}
+ trail.push({x,y,c});
+ for(let k=Math.max(0,trail.length-45);k<trail.length;k++){const q=trail[k];if(!q)continue;samples.forEach((s,i)=>{if(!lit[i]&&Math.hypot(s.x-q.x,s.y-q.y)<tol)lit[i]=true})}
+ if(lit.filter(Boolean).length/samples.length>=.9)finishDrawing();
+}
+function finishDrawing(){
+ done=true;phase='quiz';const sh=LEVELS[level];
+ $('msg').textContent='描繪完成！來回答一個小問題吧。';
+ showCard(`<div class="big">${sh.e}</div><h2>🎉 描繪完成！</h2><p>${sh.fact}</p><p><strong>${sh.quiz}</strong></p>
+ <div class="choices">${sh.answers.map((a,i)=>`<button class="dw choice" data-answer="${i}">${a}</button>`).join('')}</div>
+ <div class="feedback" id="feedback">選出正確答案，完成本回合！</div>`);
+ document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>answerQuiz(Number(b.dataset.answer)));
+}
+function answerQuiz(i){
+ const sh=LEVELS[level];
+ if(i!==sh.correct){const f=$('feedback');if(f)f.textContent='差一點點！再看一次上面的圖形介紹。';return}
+ const last=level===LEVELS.length-1;
+ $('stars').textContent='⭐'.repeat(level+1)+'☆'.repeat(LEVELS.length-level-1);
+ showCard(`<div class="big">🌟</div><h2>${sh.n} 特徵記住了！</h2><p>太棒了！你完成了這個圖形的辨認、描繪和特徵問答。</p>
+ <button class="dw" id="next" style="font-size:1.2rem">${last?'🏆 完成第二關！再玩一次':'下一個圖形 ➜'}</button>`);
+ $('next').onclick=()=>{if(last){level=0;startLevel()}else{level++;startLevel()}};
+}
+function draw(){
+ X.clearRect(0,0,W,H);
+ if(phase==='draw'){
+  const sh=LEVELS[level];X.lineCap='round';X.lineJoin='round';
+  X.beginPath();sh.px.forEach((p,i)=>i?X.lineTo(p.x,p.y):X.moveTo(p.x,p.y));X.closePath();
+  X.setLineDash([16,14]);X.strokeStyle='#fff';X.lineWidth=5;X.stroke();X.setLineDash([]);
+  // 手指碰到預設路徑的取樣點後，自動把相鄰亮起的點連成線。
+  X.save();X.strokeStyle=COLS[ci][1];X.lineWidth=10;X.lineCap='round';X.lineJoin='round';
+  for(let i=0;i<samples.length;i++){
+   const j=(i+1)%samples.length;
+   if(lit[i]&&lit[j]){X.beginPath();X.moveTo(samples[i].x,samples[i].y);X.lineTo(samples[j].x,samples[j].y);X.stroke()}
+  }
+  X.restore();
+  sh.dots.forEach((d,i)=>{const p=sh.px[d];X.fillStyle=i?'#ff5d8f':'#ffd23f';X.beginPath();X.arc(p.x,p.y,15,0,Math.PI*2);X.fill();X.fillStyle='#222';X.font='bold 18px sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(i?i+1:'★',p.x,p.y+1)});
+ }
+ // 不直接繪製手指移動軌跡，避免畫面因鏡頭取樣抖動而斷裂。
+ requestAnimationFrame(draw);
+}
+let dw=null,dwT=0,cool=false;
+function dwell(x,y){
+ const st=$('stage').getBoundingClientRect(),k=st.width/W,px=st.left+x*k,py=st.top+y*k;
+ let hit=null;
+ document.querySelectorAll('#card .dw:enabled,#bar .dw:enabled').forEach(e=>{const r=e.getBoundingClientRect();if(px>r.left-10&&px<r.right+10&&py>r.top-10&&py<r.bottom+10)hit=e});
+ const now=performance.now();
+ if(hit!==dw){if(dw)dw.style.setProperty('--p','0%');dw=hit;dwT=now;cool=false}
+ if(dw&&!cool){const p=(now-dwT)/1000;dw.style.setProperty('--p',Math.min(p,1)*100+'%');if(p>=1){cool=true;dw.click();dw.style.setProperty('--p','0%')}}
+ return !!hit;
+}
+function showCur(){const el=$('cur');if(!cur){el.style.display='none';return}el.style.display='block';el.style.left=cur.x/W*100+'%';el.style.top=cur.y/H*100+'%';el.style.background=pen?COLS[ci][1]:'transparent';el.style.borderColor=pen?'#fff':COLS[ci][1]}
+function step(x,y,t){
+ const nx=FX.f(x,t),ny=FY.f(y,t);
+ if(cur&&Math.hypot(nx-cur.x,ny-cur.y)>W*.25&&++jump<4)return;
+ jump=0;cur={x:nx,y:ny};const over=dwell(cur.x,cur.y),down=pen&&!over&&!done&&phase==='draw';
+ if(down)add(cur.x,cur.y);else if(prevPen)trail.push(null);
+ prevPen=down;showCur();updUI();
+}
+let hands;
+function startTracking(){
+ if(running)return;running=true;$('conn').style.display='none';startLevel();V.play().catch(()=>{});
+ hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+ hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.7,minTrackingConfidence:.6});
+ hands.onResults(r=>{
+  const l=r.multiHandLandmarks&&r.multiHandLandmarks[0];
+  if(!l){if(prevPen){trail.push(null);prevPen=false}cur=null;FX.reset();FY.reset();pc=0;showCur();return}
+  const vw=V.videoWidth||640,vh=V.videoHeight||480,a=l[4],b=l[FING[fi].i];
+  const dist=(p,q)=>Math.hypot((p.x-q.x)*vw,(p.y-q.y)*vh),raw=dist(a,b)/dist(l[0],l[9]);
+  rat=rat==null?raw:rat*.5+raw*.5;let want=null;
+  if(mi===0){
+   const e=[[5,8],[9,12],[13,16],[17,20]].map(([m,t])=>dist(l[t],l[0])/dist(l[m],l[0]));
+   const k=[8,12,16,20].indexOf(FING[fi].i);want=e[k]>1.6&&e.every((v,j)=>j===k||v<1.5);
+  }else if(mi===1)want=pen?!(rat>.45):rat<.28;
+  if(want!=null){if(want!==pen){if(++pc>=3){pen=want;pc=0}}else pc=0}
+  step((1-b.x)*W,b.y*H,performance.now());
+ });
+ (async function loop(){if(V.readyState>=2)await hands.send({image:V});requestAnimationFrame(loop)})();
+}
+function startMouse(){
+ $('conn').style.display='none';V.style.display='none';startLevel();
+ const pos=e=>{const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
+ let dn=false;C.onpointerdown=e=>{if(phase!=='draw')return;dn=true;const p=pos(e);add(p.x,p.y)};
+ C.onpointermove=e=>{if(dn&&phase==='draw'){const p=pos(e);add(p.x,p.y)}};
+ C.onpointerup=()=>{dn=false;trail.push(null)};C.onpointerleave=()=>{dn=false;trail.push(null)};
+}
+$('useMouse').onclick=startMouse;
+$('useCam').onclick=async()=>{try{V.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});startTracking()}catch(e){$('cst').textContent='無法開啟電腦鏡頭：請確認使用 https 網址並允許相機權限'}};
+const camId=new URLSearchParams(location.search).get('cam'),secure=window.isSecureContext;
+if(camId){
+ $('app').style.display='none';$('phone').style.display='block';let face='user',stream,call,peer;
+ const get=()=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:640},height:{ideal:480}},audio:false});
+ const say=t=>$('pst').textContent=t;
+ if(!secure||!navigator.mediaDevices)say('❌ 這個網址不是 https，手機瀏覽器不允許開相機。請使用 https 網址。');
+ else get().then(s=>{stream=s;$('pv').srcObject=s;say('📡 正在連到電腦…');peer=new Peer({config:ICE});
+  peer.on('open',()=>{call=peer.call(camId,stream);call.on('error',e=>say('連線失敗：'+e));call.on('close',()=>say('連線已中斷，請重新掃描 QR Code'));
+   call.peerConnection&&call.peerConnection.addEventListener('connectionstatechange',()=>{const st=call.peerConnection.connectionState;if(st==='connected')say('✅ 已把畫面傳到電腦');if(st==='failed')say('❌ 網路連線失敗，請重新連線')})});
+  peer.on('error',e=>say('連線失敗（'+e.type+'）：請確認電腦網頁仍開啟'));if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});
+ }).catch(e=>say('❌ 無法開啟相機（'+e.name+'）：請允許瀏覽器使用相機'));
+ $('flip').onclick=async()=>{if(!stream)return;face=face==='user'?'environment':'user';try{const n=await get();$('pv').srcObject=n;const snd=call&&call.peerConnection.getSenders().find(s=>s.track&&s.track.kind==='video');if(snd)await snd.replaceTrack(n.getVideoTracks()[0]);stream.getTracks().forEach(t=>t.stop());stream=n}catch(e){say('無法切換鏡頭')}};
+}else{
+ W=C.width=C.clientWidth;H=C.height=C.clientHeight;layout();updUI();requestAnimationFrame(draw);
+ window.addEventListener('resize',()=>{layout();if(phase==='draw')trail=[]});
+ if(!secure)$('https').textContent='⚠️ 目前不是 https 網址，手機將無法開啟相機。';
+ const peer=new Peer({config:ICE});
+ peer.on('open',id=>{$('qr').innerHTML='';new QRCode($('qr'),{text:location.origin+location.pathname+'?cam='+id,width:180,height:180});$('cst').textContent='等待手機連線…'});
+ peer.on('call',call=>{$('cst').textContent='📱 手機已連線，接收畫面中…';call.answer();call.on('stream',s=>{V.srcObject=s;startTracking()});setTimeout(()=>{if(!running)$('cst').textContent='⚠️ 收不到手機畫面，請重新掃描 QR Code'},12000)});
+ peer.on('disconnected',()=>peer.reconnect());peer.on('error',e=>$('cst').textContent='連線服務發生問題（'+e.type+'），請重新整理網頁');
+}
+updUI();
+</script>
+</body>
+</html>
